@@ -5,7 +5,7 @@ Motor leftDrive(M3, REVERSED);
 Motor rightDrive(M4);
 Motor intake(M6);
 Motor hang(M2);
-Motor lift(M5, REVERSED);
+Motor lift(M1, REVERSED);
 
 // flipper
 const int flipperDown = 500;
@@ -13,10 +13,16 @@ const int flipperUp = 2050;
 ServoMotor flipper(S6, flipperDown, flipperUp, flipperDown);
 
 // claw
-const int clawOpen = 1000;
-const int clawHold = 1800;
-const int clawClosed = 2000;
-ServoMotor claw(S4, clawOpen, clawClosed, clawOpen);
+const int clawOpen = 900;
+const int clawHold = 2000;
+const int clawClosed = 2200;
+ServoMotor claw(S3, clawOpen, clawClosed, clawOpen);
+
+// wrist
+const int wristOpen = 500;
+const int wristClosed = 2500;
+bool wristState = 0;
+ServoMotor wrist(S4, wristOpen, wristClosed, 1500);
 
 
 Encoder liftEncoder(S5);
@@ -81,7 +87,7 @@ void liftPID() {
 Task liftTask(liftPID);
 
 const int flipperTime = 200;  // ms for the flipper to swing
-const int clawTime = 250;     // ms for the claw to open or close
+const int clawTime = 400;     // ms for the claw to open or close
 bool macroRunning = false;
 bool hexInLift = false;
 
@@ -161,6 +167,15 @@ void loop() {
             flipper.move(flipperUp);
         } else {
             flipper.move(flipperDown);
+        }
+
+        if (controller.aPressed()) {
+            if (wristState) {
+                wrist.move(wristOpen);
+            } else {
+                wrist.move(wristClosed);
+            }
+            wristState = !wristState;
         }
     }
 
