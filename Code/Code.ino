@@ -13,14 +13,14 @@ const int flipperUp = 2050;
 ServoMotor flipper(S6, flipperDown, flipperUp, flipperDown);
 
 // claw
-const int clawOpen = 900;
+const int clawOpen = 800;
 const int clawHold = 2000;
 const int clawClosed = 2200;
 ServoMotor claw(S3, clawOpen, clawClosed, clawOpen);
 
 // wrist: each end is where the wrist just touches its hard stop, not past it, so
 // the servo can hold it there without straining
-const int wristOpen = 530;
+const int wristOpen = 500;
 const int wristClosed = 2310;
 bool wristState = true;       // true is closed, false is open
 ServoMotor wrist(S4, wristOpen, wristClosed, wristClosed);
@@ -31,7 +31,7 @@ const float liftGearing = 12.0 / 20.0; // lift degrees per encoder degree
 const float liftSmoothing = 0.3;       // 1 is no filter; smaller is smoother but slower to follow
 float liftAngle = 0;                   // where the lift is: filtered, in lift degrees (kept up to date by liftPID)
 const float liftDefault = 0;
-const float liftLoad = 215;   // dipped down to take a hex from the flipper
+const float liftLoad = 210;   // dipped down to take a hex from the flipper
 const float liftNeutral = 130; // neutral position
 const float liftCarry = 20;  // holding a hex
 const float liftScore = 0;
@@ -131,7 +131,7 @@ void liftPID() {
 Task liftTask(liftPID);
 
 const int flipperTime = 200;  // ms for the flipper to swing
-const int clawTime = 400;     // ms for the claw to open or close
+const int clawTime = 250;     // ms for the claw to open or close
 const int wristTime = 700;    // ms for the wrist to turn all the way over
 enum Macro { NONE, LOAD, SCORE, DESCORE, REST };
 volatile Macro macro = NONE;  // the macro now running
@@ -155,6 +155,10 @@ void moveWrist(bool closed) {
 // the wrist may only open with the lift forward, not at neutral or further back
 bool wristCanOpen() {
     return liftHomed && liftTarget <= liftFlip && liftAngle <= liftFlip + 5;
+}
+
+bool liftAtNeutral() {
+    return liftTarget == liftNeutral && abs(liftAngle - liftNeutral) <= 10;
 }
 
 // move the lift to where it waits between macros: the scoring position in
@@ -232,10 +236,11 @@ void setup() {
 void loop() {
 
     // B switches L2 between scoring mode and descoring mode, and moves the lift to
-    // where that mode rests (a hex in the lift stays put until it's scored)
+    // where that mode rests. Descoring mode can only be entered from neutral, with
+    // no hex in the lift; it can be left at any time.
     if (controller.bPressed() && liftHomed && macro == NONE) {
-        descoreMode = !descoreMode;
-        if (!hexInLift) {
+        if (descoreMode || (liftAtNeutral() && !hexInLift)) {
+            descoreMode = !descoreMode;
             macro = REST;
         }
     }
@@ -243,7 +248,6 @@ void loop() {
     // lift macro, on L2 (ignored until the lift has homed)
     //   scoring mode: loads a hex, then again scores it; won't load with the wrist open
     //   descoring mode: flips the hex on a tower
-    // a hex already in the lift gets scored in either mode
     if (controller.l2Pressed() && liftHomed && macro == NONE) {
         if (hexInLift) {
             macro = SCORE;
